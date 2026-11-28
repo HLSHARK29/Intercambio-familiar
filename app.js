@@ -8,6 +8,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { generarSorteo } from './sorteo.js';
 import { RascaYGana } from './rasca.js';
+import { SantaMalabarista } from './malabares.js';
 
 const DOC_REF = doc(db, "intercambio_familiar", "edicion_2026");
 const STORAGE_KEY = "santa_familiar_user_id";
@@ -16,6 +17,7 @@ const ADMIN_NOMBRE = "henry";
 const ESTADO_INICIAL = {
   configurado: false,
   sorteoRealizado: false,
+  fechaLimiteRegistro: "",
   fechaEvento: "",
   montoMinimo: "",
   montoMinimoNinos: "",
@@ -32,6 +34,10 @@ let usuarioActualId = localStorage.getItem(STORAGE_KEY) || null;
 let modoOrganizadorActivo = false;
 let rascaInstancia = null;
 let clicsGorro = 0;
+let idsPreviosLobby = new Set();
+let intervaloDeadline = null;
+
+const santaMalabares = new SantaMalabarista('canvas-santa-malabares', 'lista-espera-ul');
 
 const NOMBRES_BROMISTAS = new Set([
   "yo", "el yo", "admin", "el admin", "administrador", "el administrador",
@@ -116,6 +122,7 @@ function renderizarTodo() {
   if (!usuario) {
     usuarioActualId = null;
     modoOrganizadorActivo = false;
+    santaMalabares.detener();
     localStorage.removeItem(STORAGE_KEY);
     document.getElementById('barra-usuario').classList.add('oculto');
     document.getElementById('panel-configuracion').classList.add('oculto');
@@ -141,6 +148,8 @@ function renderizarTodo() {
     renderizarLobby();
   } else {
     modoOrganizadorActivo = false;
+    santaMalabares.detener();
+    if (intervaloDeadline) clearInterval(intervaloDeadline);
     mostrarVista('vista-tablero');
     renderizarTablero(usuario);
   }
@@ -236,6 +245,7 @@ document.getElementById('btn-cambiar-usuario').addEventListener('click', () => {
   localStorage.removeItem(STORAGE_KEY);
   usuarioActualId = null;
   modoOrganizadorActivo = false;
+  santaMalabares.detener();
   document.getElementById('panel-configuracion').classList.add('oculto');
   document.getElementById('barra-usuario').classList.add('oculto');
   renderizarTodo();
@@ -248,11 +258,23 @@ function renderizarLobby() {
   conteo.textContent = estadoGlobal.participantes.length;
   ulEspera.innerHTML = '';
 
+  const huboInicializacion = idsPreviosLobby.size > 0;
+  const nuevosIds = new Set();
+
   estadoGlobal.participantes.forEach(p => {
+    nuevosIds.add(p.id);
     const li = document.createElement('li');
     li.textContent = `${p.esNino ? '🧸 ' : ''}${p.nombre}`;
+    if (huboInicializacion && !idsPreviosLobby.has(p.id)) {
+      li.classList.add('nuevo-integrante');
+    }
     ulEspera.appendChild(li);
   });
+  idsPreviosLobby = nuevosIds;
+
+  // Actualizar animación de Santa Malabarista y Deadline
+  santaMalabares.actualizarParticipantes(estadoGlobal.participantes);
+  actualizarBloqueDeadline();
 
   const panelConfig = document.getElementById('panel-configuracion');
   const bloqueEspera = document.getElementById('bloque-espera-participante');
@@ -263,17 +285,65 @@ function renderizarLobby() {
 
   if (esAdmin && !panelConfig.classList.contains('oculto')) {
     bloqueEspera.classList.add('oculto');
+    santaMalabares.detener();
   } else {
     panelConfig.classList.add('oculto');
     bloqueEspera.classList.remove('oculto');
+    santaMalabares.iniciar();
   }
 
   renderizarListaConfig();
 }
 
+function actualizarBloqueDeadline() {
+  const cajaDeadline = document.getElementById('bloque-deadline-registro');
+  const txtFecha = document.getElementById('texto-fecha-limite');
+  const txtContador = document.getElementById('contador-deadline');
+
+  if (intervaloDeadline) {
+    clearInterval(intervaloDeadline);
+    intervaloDeadline = null;
+  }
+
+  if (!estadoGlobal.fechaLimiteRegistro) {
+    cajaDeadline.classList.add('oculto');
+    return;
+  }
+
+  cajaDeadline.classList.remove('oculto');
+  const fechaObj = new Date(estadoGlobal.fechaLimiteRegistro);
+  txtFecha.textContent = fechaObj.toLocaleString('es-MX', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+
+  const refrescarReloj = () => {
+    const diff = fechaObj.getTime() - Date.now();
+    if (diff <= 0) {
+      txtContador.textContent = "🔔 ¡Registro cerrado! Listo para hacer el sorteo";
+      return;
+    }
+    const dias = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const horas = Math.floor((diff / (1000 * 60 * 60)) % 24);
+    const mins = Math.floor((diff / (1000 * 60)) % 60);
+    const segs = Math.floor((diff / 1000) % 60);
+
+    const pad = (n) => String(n).padStart(2, '0');
+    const prefijoDias = dias > 0 ? `${dias}d ` : '';
+    txtContador.textContent = `⏱️ Faltan ${prefijoDias}${pad(horas)}h ${pad(mins)}m ${pad(segs)}s`;
+  };
+
+  refrescarReloj();
+  intervaloDeadline = setInterval(refrescarReloj, 1000);
+}
+
 function abrirPanelConfiguracion() {
   if (!esUsuarioAdmin()) return;
   modoOrganizadorActivo = true;
+  santaMalabares.detener();
   mostrarVista('vista-lobby');
   document.getElementById('bloque-espera-participante').classList.add('oculto');
   document.getElementById('panel-configuracion').classList.remove('oculto');
@@ -284,12 +354,14 @@ function cerrarPanelConfiguracion() {
   document.getElementById('panel-configuracion').classList.add('oculto');
   document.getElementById('bloque-espera-participante').classList.remove('oculto');
   document.getElementById('controles-organizador-espera').classList.toggle('oculto', !(esUsuarioAdmin() && modoOrganizadorActivo));
+  santaMalabares.iniciar();
 }
 
 document.getElementById('btn-abrir-config-lobby').addEventListener('click', abrirPanelConfiguracion);
 document.getElementById('btn-cerrar-config').addEventListener('click', cerrarPanelConfiguracion);
 
 function cargarCamposConfiguracion() {
+  document.getElementById('cfg-fecha-limite').value = estadoGlobal.fechaLimiteRegistro || '';
   document.getElementById('cfg-fecha').value = estadoGlobal.fechaEvento || '';
   document.getElementById('cfg-monto').value = estadoGlobal.montoMinimo || '';
   document.getElementById('cfg-monto-ninos').value = estadoGlobal.montoMinimoNinos || '';
@@ -479,6 +551,7 @@ function leerDatosFormularioConfig() {
   const customCat = document.getElementById('cfg-categoria-custom').value.trim();
   return {
     configurado: true,
+    fechaLimiteRegistro: document.getElementById('cfg-fecha-limite').value,
     fechaEvento: document.getElementById('cfg-fecha').value,
     montoMinimo: document.getElementById('cfg-monto').value,
     montoMinimoNinos: document.getElementById('cfg-monto-ninos').value,
@@ -508,6 +581,7 @@ async function ejecutarSorteoConValidacion(usarFormulario = true) {
     ? leerDatosFormularioConfig()
     : {
         configurado: true,
+        fechaLimiteRegistro: estadoGlobal.fechaLimiteRegistro,
         fechaEvento: estadoGlobal.fechaEvento,
         montoMinimo: estadoGlobal.montoMinimo,
         montoMinimoNinos: estadoGlobal.montoMinimoNinos,
@@ -527,6 +601,7 @@ async function ejecutarSorteoConValidacion(usarFormulario = true) {
     return;
   }
 
+  santaMalabares.detener();
   mostrarVista('vista-animacion-sorteo');
 
   setTimeout(async () => {
@@ -749,7 +824,7 @@ function dispararNotificacionNativa(titulo, cuerpo) {
     navigator.serviceWorker.ready.then(reg => {
       reg.showNotification(titulo, {
         body: cuerpo,
-        icon: './icons/icon-192.png',
+        icon: './icons/icon-192.png?v=2',
         vibrate: [200, 100, 200]
       });
     });
