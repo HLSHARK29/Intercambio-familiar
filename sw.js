@@ -1,4 +1,4 @@
-const CACHE_NAME = 'santa-familiar-v2';
+const CACHE_NAME = 'santa-familiar-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -6,11 +6,12 @@ const ASSETS = [
   './firebase-config.js',
   './sorteo.js',
   './rasca.js',
+  './malabares.js',
   './app.js',
   './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/icon-192.png?v=2',
+  './icons/icon-512.png?v=2',
+  './icons/apple-touch-icon.png?v=2'
 ];
 
 self.addEventListener('install', (event) => {
