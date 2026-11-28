@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#B91C1C" />
+  <title>🎄 Intercambio Navideño Familiar</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=2" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=2" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="snow-container" aria-hidden="true"></div>
+
+  <!-- Banner de ayuda para instalación en iOS / Android -->
+  <div id="banner-instalar" class="install-banner oculto">
+    <span>📲 Instala esta app en tu cel para recibir avisos navideños.</span>
+    <button type="button" id="btn-abrir-guia" class="btn-mini">¿Cómo?</button>
+    <button type="button" id="btn-cerrar-banner" class="btn-close-small" aria-label="Cerrar">✕</button>
+  </div>
+
+  <header class="app-header">
+    <div class="header-top">
+      <span id="gorro-admin" class="santa-hat" title="Feliz Navidad">🎅</span>
+      <div>
+        <h1>Intercambio Familiar</h1>
+        <p id="subtitulo-evento" class="subtitle">Cargando magia navideña...</p>
+      </div>
+    </div>
+    <div id="barra-usuario" class="user-bar oculto">
+      <span id="saludo-usuario">¡Hola!</span>
+      <button type="button" id="btn-cambiar-usuario" class="btn-link">Cambiar usuario</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ALERTA EN VIVO -->
+    <section id="alerta-recordatorio" class="alert-card oculto">
+      <div class="alert-icon">🔔</div>
+      <div class="alert-content">
+        <strong id="alerta-titulo">¡Mensaje de tu Santa Secreto!</strong>
+        <p id="alerta-texto"></p>
+      </div>
+      <button type="button" id="btn-cerrar-alerta" class="btn-close-small">✕</button>
+    </section>
+
+    <!-- VISTA 1: ¿QUIÉN ANDA AHÍ? -->
+    <section id="vista-bienvenida" class="card oculto">
+      <h2>🎄 ¡Hola! ¿Quién anda ahí?</h2>
+      <p class="helper-text">Toca tu nombre si ya estás en la lista, o escríbelo abajo para entrar.</p>
+
+      <div id="lista-nombres-rapidos" class="name-grid"></div>
+
+      <form id="form-identificarse" class="form-group">
+        <label for="input-nombre-usuario">Tu nombre (o cómo te dice la familia):</label>
+        <input type="text" id="input-nombre-usuario" placeholder="Ej. Tía Lupita, Pedro, Sofi..." required autocomplete="off" />
+        <button type="submit" class="btn btn-primary btn-large">Entrar al Intercambio 🎁</button>
+      </form>
+    </section>
+
+    <!-- VISTA 2: LOBBY / CONFIGURACIÓN DEL INTERCAMBIO -->
+    <section id="vista-lobby" class="card oculto">
+      <div id="bloque-espera-participante" class="center-box">
+        <h2>⏳ Esperando el Sorteo...</h2>
+        <p>Ya estás registrado en la lista. En cuanto se cierre el grupo y se haga el sorteo, aquí aparecerá tu billete mágico.</p>
+        <div class="participants-preview">
+          <h3>Integrantes registrados hasta ahora (<span id="conteo-espera">0</span>):</h3>
+          <ul id="lista-espera-ul" class="tag-list"></ul>
+        </div>
+
+        <!-- Solo visible al activar el modo organizador (3 toques en 🎅 como Henry) -->
+        <div id="controles-organizador-espera" class="actions-stack mt-16 oculto">
+          <button type="button" id="btn-abrir-config-lobby" class="btn btn-outline">
+            ⚙️ Editar Reglas, Participantes y Restricciones
+          </button>
+          <button type="button" id="btn-sortear-desde-espera" class="btn btn-primary btn-large">
+            🎲 ¡Realizar Sorteo Ahora!
+          </button>
+        </div>
+      </div>
+
+      <!-- FORMULARIO DE CONFIGURACIÓN DEL INTERCAMBIO (Solo Admin) -->
+      <div id="panel-configuracion" class="oculto">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h2 style="margin:0;">⚙️ Configurar Intercambio</h2>
+          <button type="button" id="btn-cerrar-config" class="btn-link">← Volver a espera</button>
+        </div>
+
+        <div class="form-group">
+          <label for="cfg-fecha">📅 Fecha y hora del intercambio:</label>
+          <input type="datetime-local" id="cfg-fecha" />
+        </div>
+
+        <div class="form-group">
+          <label for="cfg-monto">💰 Monto mínimo adultos ($ MXN):</label>
+          <input type="number" id="cfg-monto" placeholder="Ej. 500" min="0" step="50" />
+        </div>
+
+        <div class="form-group">
+          <label for="cfg-monto-ninos">🧸 Monto mínimo niños ($ MXN - pon 0 si es libre/hecho a mano):</label>
+          <input type="number" id="cfg-monto-ninos" placeholder="Ej. 0 o 150" min="0" step="50" />
+        </div>
+
+        <div class="form-group">
+          <label for="cfg-categoria">🎭 Categoría o temática del regalo:</label>
+          <select id="cfg-categoria">
+            <option value="Abierto (Cada quien sube su lista de deseos)">🎁 Abierto (Cada quien sube qué quiere recibir)</option>
+            <option value="Ugly Sweaters (Suéteres navideños feos)">🧥 Ugly Sweaters</option>
+            <option value="Chocolates y Dulces">🍫 Chocolates y Dulces</option>
+            <option value="Tazas y Calcetines Navideños">🧦 Tazas y Calcetines Navideños</option>
+            <option value="Libros o Juegos de Mesa">📚 Libros o Juegos de Mesa</option>
+            <option value="Personalizada">✏️ Escribir otra temática...</option>
+          </select>
+          <input type="text" id="cfg-categoria-custom" class="oculto mt-8" placeholder="Escribe la temática..." />
+        </div>
+
+        <div class="form-group">
+          <label for="cfg-reglas-extra">📜 Reglas adicionales (opcional):</label>
+          <textarea id="cfg-reglas-extra" rows="2" placeholder="Ej. Para los niños vale regalo hecho a mano o dulce..."></textarea>
+        </div>
+
+        <hr class="divider" />
+
+        <h3>👨‍👩‍👧‍👦 Participantes</h3>
+        <p class="helper-text">Marca la casilla 👶 si es niño/a para aplicarle las reglas infantiles:</p>
+        <div class="inline-add">
+          <input type="text" id="input-nuevo-participante" placeholder="Nombre del familiar..." enterkeyhint="go" />
+          <label style="display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:14px;">
+            <input type="checkbox" id="chk-nuevo-nino" style="width:auto;" /> 👶 Niño
+          </label>
+          <button type="button" id="btn-agregar-participante" class="btn btn-secondary">➕</button>
+        </div>
+        <ul id="lista-config-participantes" class="participant-edit-list"></ul>
+
+        <div class="form-group mt-12" style="background:#FFFBEB;padding:12px;border-radius:12px;border:1px solid #FDE68A;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="cfg-ninos-entre-ninos" style="width:18px;height:18px;" />
+            <span>🧸 Los niños intercambian solo entre niños (adultos con adultos)</span>
+          </label>
+        </div>
+
+        <hr class="divider" />
+
+        <h3>🚫 Restricciones (Hermanos, parejas, esposos)</h3>
+        <p class="helper-text">Selecciona dos personas y toca Agregar regla (puedes añadir todas las que necesites):</p>
+        <div class="restriction-row">
+          <select id="rest-de"></select>
+          <span>y</span>
+          <select id="rest-a"></select>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;flex-wrap:wrap;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer;">
+            <input type="checkbox" id="rest-mutuo" checked style="width:auto;" /> Bloqueo mutuo (ninguno al otro)
+          </label>
+          <button type="button" id="btn-agregar-restriccion" class="btn btn-secondary">➕ Agregar regla</button>
+        </div>
+        <ul id="lista-restricciones" class="restriction-list"></ul>
+
+        <div class="actions-stack mt-16">
+          <button type="button" id="btn-guardar-borrador" class="btn btn-outline">💾 Guardar cambios sin sortear aún</button>
+          <button type="button" id="btn-realizar-sorteo" class="btn btn-primary btn-large">🎲 ¡Realizar Sorteo Ahora!</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANIMACIÓN DE SORTEO -->
+    <section id="vista-animacion-sorteo" class="card center-box oculto">
+      <div class="spinner-santa">🎅🎁🎄</div>
+      <h2>Mezclando los papelitos en el gorro de Santa...</h2>
+      <p>Aplicando restricciones y separando grupos según las reglas familiares.</p>
+    </section>
+
+    <!-- VISTA 3: TABLERO PRINCIPAL -->
+    <section id="vista-tablero" class="oculto">
+      <article class="card highlight-card">
+        <h2>🎁 Tu Amigo Secreto es...</h2>
+        <p class="helper-text" id="instruccion-rasca">Raspa el billete dorado para descubrir a quién le vas a regalar:</p>
+
+        <div class="scratch-wrapper">
+          <div class="scratch-secret-content">
+            <span class="secret-badge">Te tocó regalarle a:</span>
+            <h3 id="nombre-asignado" class="secret-name">---</h3>
+          </div>
+          <canvas id="canvas-rasca"></canvas>
+        </div>
+        <button type="button" id="btn-revelar-rapido" class="btn-link center-link">✨ Revelar de una vez</button>
+
+        <div id="bloque-deseos-asignado" class="wishes-box oculto">
+          <h4>📝 Lo que <span id="nombre-asignado-deseos"></span> quiere recibir:</h4>
+          <ul id="lista-deseos-asignado" class="wish-list"></ul>
+
+          <div id="bloque-sin-deseos" class="nudge-box oculto">
+            <p>😅 ¡Todavía no sube qué quiere! Mándale un aviso anónimo de parte de su Santa Secreto:</p>
+            <button type="button" id="btn-mandar-recordatorio" class="btn btn-warning">
+              🪨 ¡Mandar advertencia de carbón!
+            </button>
+            <small id="estado-recordatorio" class="helper-text"></small>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>📝 Mis Opciones de Regalo</h2>
+        <p class="helper-text">Escribe qué te gustaría recibir para que tu Santa Secreto no sufra adivinando:</p>
+
+        <form id="form-mis-deseos" class="inline-add">
+          <input type="text" id="input-mi-deseo" placeholder="Ej. Calcetines térmicos talla M, libro..." required />
+          <button type="submit" class="btn btn-primary">➕</button>
+        </form>
+        <ul id="lista-mis-deseos" class="wish-list editable"></ul>
+      </article>
+
+      <article class="card rules-card">
+        <h2>📜 Reglas Oficiales del Intercambio</h2>
+        <ul class="rules-list">
+          <li><strong>📅 Fecha:</strong> <span id="regla-fecha">Por definir</span></li>
+          <li><strong>💰 Monto mínimo adultos:</strong> <span id="regla-monto">Libre</span></li>
+          <li id="li-regla-monto-ninos"><strong>🧸 Monto mínimo niños:</strong> <span id="regla-monto-ninos">Libre / Hecho a mano</span></li>
+          <li id="li-regla-grupo-ninos" class="oculto"><strong>🎈 Regla infantil:</strong> Los niños intercambian únicamente entre niños.</li>
+          <li><strong>🎭 Temática:</strong> <span id="regla-categoria">Abierto</span></li>
+          <li id="li-regla-extra" class="oculto"><strong>📌 Nota especial:</strong> <span id="regla-extra"></span></li>
+          <li><strong>🔒 Candado del sorteo:</strong> El sorteo ya se realizó. No se pueden agregar ni quitar participantes a menos que se reinicie todo el sorteo desde cero.</li>
+        </ul>
+        <button type="button" id="btn-activar-notificaciones" class="btn btn-outline btn-full mt-12">
+          🔔 Activar notificaciones en este teléfono
+        </button>
+      </article>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <button type="button" id="btn-footer-instalar" class="btn-link">📲 Cómo instalar en iPhone / Android</button>
+  </footer>
+
+  <!-- MODAL INSTRUCTIVO IOS / ANDROID -->
+  <div id="modal-instalacion" class="modal oculto">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>📲 Instalar App en tu Celular</h3>
+        <button type="button" id="btn-cerrar-modal-inst" class="btn-close-small">✕</button>
+      </div>
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="ios">🍎 Tengo iPhone</button>
+        <button type="button" class="tab-btn" data-tab="android">🤖 Tengo Android</button>
+      </div>
+      <div id="tab-ios" class="tab-panel">
+        <ol class="steps-list">
+          <li>Abre esta página en <strong>Safari</strong>.</li>
+          <li>Toca el botón <strong>Compartir</strong> (el cuadro con una flecha hacia arriba abajo en la pantalla).</li>
+          <li>Desliza y elige <strong>"Agregar a inicio"</strong>, luego toca <strong>Agregar</strong>.</li>
+          <li>Abre el nuevo ícono navideño desde tu pantalla de inicio y pulsa <strong>Activar notificaciones</strong>.</li>
+        </ol>
+      </div>
+      <div id="tab-android" class="tab-panel oculto">
+        <ol class="steps-list">
+          <li>Abre esta página en <strong>Google Chrome</strong>.</li>
+          <li>Toca los <strong>tres puntitos (⋮)</strong> arriba a la derecha.</li>
+          <li>Elige <strong>"Instalar aplicación"</strong> o <strong>"Agregar a la pantalla principal"</strong>.</li>
+          <li>Abre la app instalada y acepta el permiso cuando te pida enviar notificaciones.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ADMIN OCULTO (Solo activo para usuario Henry con triple clic en 🎅) -->
+  <div id="modal-admin" class="modal oculto">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>🛠️ Panel de Control Familiar</h3>
+        <button type="button" id="btn-cerrar-admin" class="btn-close-small">✕</button>
+      </div>
+      <p class="helper-text">Vista de estatus (sin revelar quién le tocó a quién para no arruinar tu sorpresa):</p>
+      <ul id="lista-estatus-admin" class="admin-status-list"></ul>
+      <div class="actions-stack mt-16">
+        <button type="button" id="btn-admin-abrir-config" class="btn btn-outline">
+          ⚙️ Configurar / Agregar Restricciones
+        </button>
+        <button type="button" id="btn-reiniciar-sorteo" class="btn btn-warning">
+          🔄 Reiniciar Sorteo (Mantiene participantes y reglas)
+        </button>
+        <button type="button" id="btn-restablecer-todo" class="btn btn-danger btn-full">
+          🗑️ Restablecer Todo de Cero (Borra reglas y participantes)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

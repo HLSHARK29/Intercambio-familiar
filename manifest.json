@@ -1,0 +1,23 @@
+{
+  "name": "Intercambio Navideño Familiar",
+  "short_name": "Santa Secreto",
+  "description": "App privada para nuestro intercambio navideño familiar.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFDF7",
+  "theme_color": "#B91C1C",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/icon-512.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
