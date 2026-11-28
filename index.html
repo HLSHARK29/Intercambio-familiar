@@ -64,9 +64,22 @@
       <div id="bloque-espera-participante" class="center-box">
         <h2>⏳ Esperando el Sorteo...</h2>
         <p>Ya estás registrado en la lista. En cuanto se cierre el grupo y se haga el sorteo, aquí aparecerá tu billete mágico.</p>
+        
         <div class="participants-preview">
           <h3>Integrantes registrados hasta ahora (<span id="conteo-espera">0</span>):</h3>
           <ul id="lista-espera-ul" class="tag-list"></ul>
+
+          <!-- Escenario de Santa Malabarista -->
+          <div class="santa-stage-wrapper">
+            <canvas id="canvas-santa-malabares" width="320" height="230"></canvas>
+          </div>
+
+          <!-- Fecha límite de registro -->
+          <div id="bloque-deadline-registro" class="deadline-box oculto">
+            <span class="deadline-label">⏳ Cierre de registro para entrar al sorteo:</span>
+            <strong id="texto-fecha-limite" class="deadline-date">---</strong>
+            <div id="contador-deadline" class="deadline-countdown">Calculando tiempo...</div>
+          </div>
         </div>
 
         <!-- Solo visible al activar el modo organizador (3 toques en 🎅 como Henry) -->
@@ -88,7 +101,12 @@
         </div>
 
         <div class="form-group">
-          <label for="cfg-fecha">📅 Fecha y hora del intercambio:</label>
+          <label for="cfg-fecha-limite">⏳ Fecha límite para registrarse al sorteo:</label>
+          <input type="datetime-local" id="cfg-fecha-limite" />
+        </div>
+
+        <div class="form-group">
+          <label for="cfg-fecha">📅 Fecha y hora del intercambio (entrega de regalos):</label>
           <input type="datetime-local" id="cfg-fecha" />
         </div>
 
