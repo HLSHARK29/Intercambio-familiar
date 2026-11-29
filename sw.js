@@ -1,4 +1,4 @@
-const CACHE_NAME = 'santa-familiar-v3';
+const CACHE_NAME = 'santa-familiar-v4';
 const ASSETS = [
   './',
   './index.html',

@@ -117,6 +117,12 @@ async function iniciarApp() {
 function renderizarTodo() {
   actualizarHeader();
 
+  // Respetar siempre la vinculación guardada en el dispositivo
+  const idGuardado = localStorage.getItem(STORAGE_KEY);
+  if (idGuardado) {
+    usuarioActualId = idGuardado;
+  }
+
   const usuario = estadoGlobal.participantes.find(p => p.id === usuarioActualId);
 
   if (!usuario) {
@@ -139,7 +145,7 @@ function renderizarTodo() {
   }
 
   document.getElementById('barra-usuario').classList.remove('oculto');
-  document.getElementById('saludo-usuario').textContent = `¡Hola de nuevo, ${usuario.nombre}! ${usuario.esNino ? '🧸' : '🎄'}`;
+  document.getElementById('saludo-usuario').textContent = `¡Hola, ${usuario.nombre}! ${usuario.esNino ? '🧸' : '🎄'}`;
 
   verificarAlertasUsuario(usuario);
 
@@ -171,7 +177,7 @@ function actualizarHeader() {
   }
 }
 
-// --- VISTA 1: IDENTIFICACIÓN ---
+// --- VISTA 1: IDENTIFICACIÓN (Solo se muestra si el dispositivo aún no tiene dueño) ---
 function renderizarNombresRapidos() {
   const grid = document.getElementById('lista-nombres-rapidos');
   grid.innerHTML = '';
@@ -181,7 +187,7 @@ function renderizarNombresRapidos() {
     btn.type = 'button';
     btn.className = 'name-chip-btn';
     btn.textContent = `${p.esNino ? '🧸 ' : ''}${p.nombre}`;
-    btn.onclick = () => seleccionarUsuarioExistente(p.id);
+    btn.onclick = () => seleccionarUsuarioExistente(p.id, p.nombre);
     grid.appendChild(btn);
   });
 
@@ -189,7 +195,19 @@ function renderizarNombresRapidos() {
   form.classList.toggle('oculto', estadoGlobal.sorteoRealizado);
 }
 
-function seleccionarUsuarioExistente(id) {
+function seleccionarUsuarioExistente(id, nombre = "") {
+  // Evitar reasignar si el dispositivo ya estaba vinculado a otro usuario válido
+  const yaVinculado = localStorage.getItem(STORAGE_KEY);
+  if (yaVinculado && estadoGlobal.participantes.some(p => p.id === yaVinculado)) {
+    usuarioActualId = yaVinculado;
+    renderizarTodo();
+    return;
+  }
+
+  if (nombre && !confirm(`¿Confirmas que eres ${nombre}?\n\nPor seguridad del intercambio, este teléfono quedará vinculado exclusivamente a tu nombre y no se podrá cambiar después.`)) {
+    return;
+  }
+
   usuarioActualId = id;
   modoOrganizadorActivo = false;
   document.getElementById('panel-configuracion').classList.add('oculto');
@@ -199,6 +217,14 @@ function seleccionarUsuarioExistente(id) {
 
 document.getElementById('form-identificarse').addEventListener('submit', async (e) => {
   e.preventDefault();
+
+  const yaVinculado = localStorage.getItem(STORAGE_KEY);
+  if (yaVinculado && estadoGlobal.participantes.some(p => p.id === yaVinculado)) {
+    usuarioActualId = yaVinculado;
+    renderizarTodo();
+    return;
+  }
+
   const input = document.getElementById('input-nombre-usuario');
   const nombreLimpio = input.value.trim();
   if (!nombreLimpio) return;
@@ -216,13 +242,17 @@ document.getElementById('form-identificarse').addEventListener('submit', async (
   );
 
   if (existente) {
-    seleccionarUsuarioExistente(existente.id);
+    seleccionarUsuarioExistente(existente.id, existente.nombre);
     input.value = '';
     return;
   }
 
   if (estadoGlobal.sorteoRealizado) {
     alert("El sorteo ya se realizó y la lista está cerrada.");
+    return;
+  }
+
+  if (!confirm(`¿Registrar a "${nombreLimpio}" en este teléfono?\n\nEste dispositivo quedará vinculado a tu usuario.`)) {
     return;
   }
 
@@ -239,16 +269,6 @@ document.getElementById('form-identificarse').addEventListener('submit', async (
   input.value = '';
 
   await updateDoc(DOC_REF, { participantes: nuevosParticipantes });
-});
-
-document.getElementById('btn-cambiar-usuario').addEventListener('click', () => {
-  localStorage.removeItem(STORAGE_KEY);
-  usuarioActualId = null;
-  modoOrganizadorActivo = false;
-  santaMalabares.detener();
-  document.getElementById('panel-configuracion').classList.add('oculto');
-  document.getElementById('barra-usuario').classList.add('oculto');
-  renderizarTodo();
 });
 
 // --- VISTA 2: LOBBY Y CONFIGURACIÓN ---
@@ -272,7 +292,6 @@ function renderizarLobby() {
   });
   idsPreviosLobby = nuevosIds;
 
-  // Actualizar animación de Santa Malabarista y Deadline
   santaMalabares.actualizarParticipantes(estadoGlobal.participantes);
   actualizarBloqueDeadline();
 
