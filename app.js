@@ -36,6 +36,7 @@ let rascaInstancia = null;
 let clicsGorro = 0;
 let idsPreviosLobby = new Set();
 let intervaloDeadline = null;
+let datosCargadosDesdeNube = false;
 
 const santaMalabares = new SantaMalabarista('canvas-santa-malabares', 'lista-espera-ul');
 
@@ -109,6 +110,7 @@ async function iniciarApp() {
   onSnapshot(DOC_REF, (docSnap) => {
     if (docSnap.exists()) {
       estadoGlobal = { ...ESTADO_INICIAL, ...docSnap.data() };
+      datosCargadosDesdeNube = true;
       renderizarTodo();
     }
   });
@@ -126,10 +128,13 @@ function renderizarTodo() {
   const usuario = estadoGlobal.participantes.find(p => p.id === usuarioActualId);
 
   if (!usuario) {
+    // Solo limpiar localStorage si ya confirmamos los datos de la nube y ese ID realmente no existe
+    if (datosCargadosDesdeNube && usuarioActualId) {
+      localStorage.removeItem(STORAGE_KEY);
+    }
     usuarioActualId = null;
     modoOrganizadorActivo = false;
     santaMalabares.detener();
-    localStorage.removeItem(STORAGE_KEY);
     document.getElementById('barra-usuario').classList.add('oculto');
     document.getElementById('panel-configuracion').classList.add('oculto');
     document.getElementById('modal-admin').classList.add('oculto');
@@ -196,7 +201,6 @@ function renderizarNombresRapidos() {
 }
 
 function seleccionarUsuarioExistente(id, nombre = "") {
-  // Evitar reasignar si el dispositivo ya estaba vinculado a otro usuario válido
   const yaVinculado = localStorage.getItem(STORAGE_KEY);
   if (yaVinculado && estadoGlobal.participantes.some(p => p.id === yaVinculado)) {
     usuarioActualId = yaVinculado;
@@ -694,19 +698,64 @@ function renderizarTablero(usuario) {
   ulMisDeseos.innerHTML = '';
   (usuario.deseos || []).forEach((deseo, idx) => {
     const li = document.createElement('li');
-    li.innerHTML = `<span>🎄 ${deseo}</span>`;
+    li.style.display = 'flex';
+    li.style.justifyContent = 'space-between';
+    li.style.alignItems = 'center';
+    li.style.gap = '8px';
+
+    const spanTexto = document.createElement('span');
+    spanTexto.textContent = `🎄 ${deseo}`;
+    spanTexto.style.flex = '1';
+
+    const acciones = document.createElement('div');
+    acciones.style.display = 'flex';
+    acciones.style.gap = '6px';
+
+    const btnEdit = document.createElement('button');
+    btnEdit.type = 'button';
+    btnEdit.className = 'btn-close-small';
+    btnEdit.title = 'Editar preferencia';
+    btnEdit.textContent = '✏️';
+    btnEdit.onclick = async () => {
+      const nuevoTexto = prompt("Edita tu preferencia (puedes agregar talla, color o detalles):", deseo);
+      if (nuevoTexto === null) return;
+      const limpio = nuevoTexto.trim();
+      if (!limpio || limpio === deseo) return;
+
+      const nuevosDeseos = usuario.deseos.map((item, i) => (i === idx ? limpio : item));
+      const actualizados = estadoGlobal.participantes.map(p =>
+        p.id === usuario.id ? { ...p, deseos: nuevosDeseos } : p
+      );
+      try {
+        await updateDoc(DOC_REF, { participantes: actualizados });
+      } catch (err) {
+        console.error(err);
+        alert("No se pudo guardar el cambio. Revisa tu conexión.");
+      }
+    };
+
     const btnDel = document.createElement('button');
     btnDel.type = 'button';
     btnDel.className = 'btn-close-small';
+    btnDel.title = 'Eliminar preferencia';
     btnDel.textContent = '✕';
     btnDel.onclick = async () => {
       const nuevosDeseos = usuario.deseos.filter((_, i) => i !== idx);
       const actualizados = estadoGlobal.participantes.map(p =>
         p.id === usuario.id ? { ...p, deseos: nuevosDeseos } : p
       );
-      await updateDoc(DOC_REF, { participantes: actualizados });
+      try {
+        await updateDoc(DOC_REF, { participantes: actualizados });
+      } catch (err) {
+        console.error(err);
+        alert("No se pudo eliminar. Revisa tu conexión.");
+      }
     };
-    li.appendChild(btnDel);
+
+    acciones.appendChild(btnEdit);
+    acciones.appendChild(btnDel);
+    li.appendChild(spanTexto);
+    li.appendChild(acciones);
     ulMisDeseos.appendChild(li);
   });
 
@@ -747,17 +796,23 @@ document.getElementById('form-mis-deseos').addEventListener('submit', async (e) 
   e.preventDefault();
   const input = document.getElementById('input-mi-deseo');
   const texto = input.value.trim();
-  if (!texto || !usuarioActualId) return;
+  const idActivo = usuarioActualId || localStorage.getItem(STORAGE_KEY);
+  if (!texto || !idActivo) return;
 
   const actualizados = estadoGlobal.participantes.map(p => {
-    if (p.id === usuarioActualId) {
+    if (p.id === idActivo) {
       return { ...p, deseos: [...(p.deseos || []), texto], recordatorio: null };
     }
     return p;
   });
 
-  input.value = '';
-  await updateDoc(DOC_REF, { participantes: actualizados });
+  try {
+    await updateDoc(DOC_REF, { participantes: actualizados });
+    input.value = '';
+  } catch (err) {
+    console.error(err);
+    alert("No se pudo guardar tu deseo. Intenta de nuevo.");
+  }
 });
 
 function configurarBotonRecordatorio(asignado) {
